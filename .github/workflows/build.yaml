@@ -43,8 +43,8 @@ jobs:
       - name: Add Frontend Build Summary
         run: |
           echo "### Frontend Image Pushed" >> $GITHUB_STEP_SUMMARY
-          echo "- **Name:** `${{ secrets.DOCKER_USERNAME }}/ecommerce-app`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags:** `${{ github.sha }}, latest`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Name:** ${{ secrets.DOCKER_USERNAME }}/ecommerce-app" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tags:** ${{ github.sha }}, latest" >> $GITHUB_STEP_SUMMARY
 
   # Job for backend builds using matrix strategy
   build-backend-service:
@@ -96,12 +96,12 @@ jobs:
           echo "--> Building Docker image for ${{ matrix.service }}"
           docker build -t ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}:${{ github.sha }} -t ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}:latest .
           
-          echo "--> Pushing Docker image for ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}:${{ github.sha }}"" 
+          echo "--> Pushing Docker image for ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}:${{ github.sha }}"
           docker push ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}:latest
           cd ../..
           echo "::endgroup::"
       - name: Add Backend Build Summary for ${{ matrix.service }}
         run: |
           echo "### Backend Image Pushed: ${{ matrix.service }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Name:** `${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags:** `${{ github.sha }}, latest`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Name:** ${{ secrets.DOCKER_USERNAME }}/${{ matrix.service }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tags:** ${{ github.sha }}, latest" >> $GITHUB_STEP_SUMMARY
