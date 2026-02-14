@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: main-ingress
+  namespace: frontend
+  annotations:
+    # This annotation is important for some Ingress controllers like nginx
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-service
+                port:
+                  number: 80
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway-service
+                port:
+                  number: 8080
+  # Note: The service in the backend MUST be in the same namespace as the Ingress
+  # or you need to use an ExternalName service or a Service Mesh.
+  # For simplicity, let's create an ExternalName service for the api-gateway in the frontend namespace.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway-service
+  namespace: frontend
+spec:
+  type: ExternalName
+  externalName: api-gateway-service.backend.svc.cluster.local
+  ports:
+    - port: 8080

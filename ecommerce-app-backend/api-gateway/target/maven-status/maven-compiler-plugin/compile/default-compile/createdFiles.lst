@@ -1,0 +1,5 @@
+com/example/apigateway/config/WebClientConfig.class
+com/example/apigateway/filters/AuthenticationPrefilter.class
+com/example/apigateway/ApiGatewayApplication.class
+com/example/apigateway/filters/CorrelationIdFilter.class
+com/example/apigateway/filters/SwaggerFilter.class

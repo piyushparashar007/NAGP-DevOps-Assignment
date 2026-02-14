@@ -1,0 +1,3 @@
+com/example/config/TestsConfig.class
+com/example/inventoryservice/services/ProductServiceTest.class
+com/example/inventoryservice/controllers/ProductControllerTest.class

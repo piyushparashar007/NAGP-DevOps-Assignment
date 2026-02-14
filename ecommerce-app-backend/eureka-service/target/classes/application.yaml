@@ -1,0 +1,12 @@
+info:
+  app:
+    name: 'eureka-service'
+    version: '0.0.1'
+server:
+  port: 8761
+spring:
+  profiles:
+    active: dev
+  cloud:
+    compatibility-verifier:
+      enabled: false

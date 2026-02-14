@@ -1,0 +1,4 @@
+com/example/notificationservice/config/OtelMetricsConfiguration.class
+com/example/notificationservice/kafka/OrderConsumer.class
+com/example/notificationservice/config/OpenTelemetryConfig.class
+com/example/notificationservice/NotificationServiceApplication.class
