@@ -10,3 +10,10 @@ spring:
   cloud:
     compatibility-verifier:
       enabled: false
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+  instance:
+    hostname: localhost
+    prefer-ip-address: true

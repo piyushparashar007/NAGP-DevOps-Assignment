@@ -15,9 +15,12 @@ spec:
       labels:
         app: notification-service
     spec:
+      imagePullSecrets:
+        - name: regcred
       containers:
         - name: notification-service
-          image: ${{ secrets.DOCKER_USERNAME }}/notification-service:latest
+          image: piz3r0/notification-service:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
           env:

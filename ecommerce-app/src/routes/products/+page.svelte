@@ -1,11 +1,30 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { getProductImage } from '$lib/utils';
+
 	export let data: { products: any[] };
+
 	let searchTerm = '';
 	let selectedCategory = '';
 
-	$: filteredProducts = data.products
-		.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()))
-		.filter(p => !selectedCategory || p.category === selectedCategory);
+	// local copy so we can update images after mount
+	let products = data.products.map((p) => ({
+		...p,
+		image: '/product-placeholder.png'
+	}));
+
+	onMount(async () => {
+		products = await Promise.all(
+			products.map(async (p) => ({
+				...p,
+				image: await getProductImage(p.name)
+			}))
+		);
+	});
+
+	$: filteredProducts = products
+		.filter((p) => p.name.toLowerCase().includes(searchTerm.toLowerCase()))
+		.filter((p) => !selectedCategory || p.category === selectedCategory);
 </script>
 
 <div class="space-y-8">
@@ -23,7 +42,7 @@
 				class="px-4 py-2 border rounded-lg bg-black text-black-900"
 			>
 				<option value="">All Categories</option>
-				{#each [...new Set(data.products.map(p => p.category).filter(Boolean))] as category}
+				{#each [...new Set(products.map(p => p.category).filter(Boolean))] as category}
 					<option value={category}>{category}</option>
 				{/each}
 			</select>
@@ -38,12 +57,14 @@
 						src={product.image}
 						alt={product.name}
 						class="h-full w-full object-cover object-center"
-						on:error={(e) => e.currentTarget.src = 'https://via.placeholder.com/300x300?text=No+Image'}
+						on:error={(e) => (e.currentTarget.src = '/product-placeholder.png')}
 					/>
 				</div>
+
 				<div class="p-4">
 					<h3 class="text-lg font-medium text-gray-900">{product.name}</h3>
 					<p class="mt-1 text-sm text-gray-500">{product.description}</p>
+
 					<div class="mt-4 flex items-center justify-between">
 						<span class="text-lg font-bold text-indigo-600">
 							${product.price.toFixed(2)}

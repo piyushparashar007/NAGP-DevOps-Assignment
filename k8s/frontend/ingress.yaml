@@ -21,9 +21,10 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: api-gateway-service
+                name: api-gateway-proxy
                 port:
                   number: 8080
+
   # Note: The service in the backend MUST be in the same namespace as the Ingress
   # or you need to use an ExternalName service or a Service Mesh.
   # For simplicity, let's create an ExternalName service for the api-gateway in the frontend namespace.

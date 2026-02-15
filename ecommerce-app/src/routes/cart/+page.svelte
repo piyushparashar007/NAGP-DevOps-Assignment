@@ -2,19 +2,26 @@
 	import { getCartItems, placeOrder, removeFromCart } from '$lib/api';
 	import { auth } from '$lib/stores';
 	import { get } from 'svelte/store';
+	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 
 	let localCart: any[] = [];
 	let loading = false;
 	let error = '';
 
 	async function loadCart() {
+		error = '';
 		const token = get(auth)?.token;
-		if (token) {
-			try {
-				localCart = await getCartItems(token);
-			} catch (e) {
-				error = 'Failed to load cart';
-			}
+
+		if (!token) {
+			localCart = [];
+			return;
+		}
+
+		try {
+			localCart = await getCartItems(token);
+		} catch (e) {
+			error = (e as Error).message || 'Failed to load cart';
 		}
 	}
 
@@ -25,30 +32,32 @@
 
 	async function order() {
 		const token = get(auth)?.token;
+
 		if (!token) {
-			window.location.href = '/order/error';
+			goto('/login');
 			return;
 		}
+
 		try {
 			loading = true;
+
 			const res = await placeOrder(localCart, token);
+
+			localStorage.setItem('cart', '[]');
 			localCart = [];
-			if (res?.id) {
-				window.location.href = `/order/success?orderId=${res.id}`;
-			} else {
-				window.location.href = '/order/error';
-			}
-		} catch (e) {
-			window.location.href = '/order/error';
+
+			if (res?.id) goto(`/order/success?orderId=${res.id}`);
+			else goto('/order/error');
+		} catch {
+			goto('/order/error');
 		} finally {
 			loading = false;
 		}
 	}
 
-	loadCart();
+	onMount(loadCart);
 
-	// Automatically update subtotal whenever cart changes
-	$: subtotal = localCart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+	$: subtotal = localCart.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0);
 </script>
 
 <div class="max-w-2xl mx-auto py-8">
@@ -69,18 +78,22 @@
 				<div class="flex items-center justify-between p-4 bg-white rounded-lg shadow-sm">
 					<div class="flex items-center space-x-4">
 						<img
-							src={item.image || 'https://via.placeholder.com/100'}
+							src={item.image || '/product-placeholder.png'}
 							alt={item.name}
 							class="w-16 h-16 object-cover rounded"
+							on:error={(e) => (e.currentTarget.src = '/product-placeholder.png')}
 						/>
 						<div>
 							<h3 class="text-lg font-medium text-gray-900">{item.name}</h3>
-							<p class="text-sm text-gray-500">${item.price.toFixed(2)} × {item.quantity}</p>
+							<p class="text-sm text-gray-500">
+								${Number(item.price || 0).toFixed(2)} × {item.quantity}
+							</p>
 						</div>
 					</div>
+
 					<div class="flex items-center space-x-4">
 						<div class="text-lg font-medium text-gray-900">
-							${(item.price * item.quantity).toFixed(2)}
+							${(Number(item.price || 0) * item.quantity).toFixed(2)}
 						</div>
 						<button
 							class="text-sm text-red-500 hover:underline"
@@ -97,6 +110,7 @@
 					<span>Subtotal</span>
 					<span>${subtotal.toFixed(2)}</span>
 				</div>
+
 				<button
 					class="w-full mt-4 bg-indigo-600 text-white px-6 py-3 rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50"
 					on:click={order}

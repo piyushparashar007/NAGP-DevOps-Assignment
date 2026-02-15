@@ -8,7 +8,7 @@
 </script>
 
 <a
-	href={`/products/${product.id}`}
+	href={`/internal/products/${product.id}`}
 	class="bg-white rounded-lg shadow hover:shadow-lg transition overflow-hidden"
 >
 	<img
