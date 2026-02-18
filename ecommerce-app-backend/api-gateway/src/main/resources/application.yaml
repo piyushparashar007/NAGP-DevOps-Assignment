@@ -34,3 +34,7 @@ springdoc:
         url: /auth-service/api-docs
     path: /swagger
     groups-order: desc
+
+eureka:
+  instance:
+    prefer-ip-address: true

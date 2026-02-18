@@ -17,3 +17,7 @@ management:
       exposure:
         include: health,metrics
 
+
+eureka:
+  instance:
+    prefer-ip-address: true

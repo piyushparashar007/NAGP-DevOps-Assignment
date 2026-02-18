@@ -15,13 +15,24 @@ spec:
       labels:
         app: api-gateway
     spec:
+      imagePullSecrets:
+        - name: regcred
       containers:
         - name: api-gateway
-          image: ${{ secrets.DOCKER_USERNAME }}/api-gateway:latest
+          image: piz3r0/api-gateway:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            failureThreshold: 30
+            periodSeconds: 10
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "docker"
             - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
               value: "http://eureka-service:8761/eureka"
+            - name: ALLOWED_ORIGINS
+              value: "http://192.168.64.10:30280,http://localhost:5173"

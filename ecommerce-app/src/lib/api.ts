@@ -1,94 +1,91 @@
 // src/lib/api.ts
 
-// 🔐 Login
+// --------------------
+// AUTH
+// --------------------
 export async function loginUser(
 	{ username, password }: { username: string; password: string },
 	fetchFn: typeof fetch = fetch
 ) {
-	const response = await fetchFn(`/api/v1/auth/login`, {
+	const res = await fetchFn(`/internal/login`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ username, password }),
-		redirect: 'follow'
+		body: JSON.stringify({ username, password })
 	});
 
-	if (!response.ok) {
-		const errorText = await response.text().catch(() => '');
-		throw new Error(`Login failed: ${errorText || response.statusText}`);
+	if (!res.ok) {
+		const data = await res.json().catch(() => ({}));
+		throw new Error(data?.message || 'Login failed');
 	}
 
-	const authHeader =
-		response.headers.get('Authorization') || response.headers.get('authorization');
-	if (!authHeader || !authHeader.startsWith('Bearer ')) {
-		throw new Error('Authorization token not found in response headers.');
-	}
-
-	const token = authHeader.replace('Bearer ', '');
-	const data = await response.json().catch(() => ({}));
-
-	return {
-		token,
-		user: data
-	};
+	return res.json(); // { token, user }
 }
 
-// 📦 Product APIs
-export async function getProducts(
-	params: Record<string, string | number> = {},
-	fetchFn: typeof fetch = fetch
-) {
-	const queryString = new URLSearchParams(params).toString();
-	const res = await fetchFn(`/api/v1/products?${queryString}`);
+// --------------------
+// PRODUCTS
+// --------------------
+export async function getProducts(fetchFn: typeof fetch = fetch) {
+	const res = await fetchFn(`/internal/products`);
 	if (!res.ok) throw new Error('Failed to fetch products');
 	return res.json();
 }
 
 export async function getProduct(id: string | number, fetchFn: typeof fetch = fetch) {
-	const res = await fetchFn(`/api/v1/products/${id}`);
+	const safeId = Number(id);
+	if (!safeId || Number.isNaN(safeId)) throw new Error('Invalid product id');
+
+	const res = await fetchFn(`/internal/products/${safeId}`);
 	if (!res.ok) throw new Error('Failed to fetch product');
 	return res.json();
 }
 
-// 🛒 Cart - localStorage simulated
+// --------------------
+// CART (localStorage)
+// --------------------
+export function addToCart(productId: any, quantity: number) {
+	const id = Number(productId);
 
-export function addToCart(productId: number, quantity: number) {
-	const cart = JSON.parse(localStorage.getItem('cart') || '[]');
-	const existing = cart.find((item: any) => item.productId === productId);
-
-	if (existing) {
-		existing.quantity += quantity;
-	} else {
-		cart.push({ productId, quantity });
+	if (!id || Number.isNaN(id)) {
+		console.error('addToCart blocked: invalid productId:', productId);
+		return;
 	}
+
+	const qty = Math.max(1, Number(quantity || 1));
+
+	let cart: { productId: number; quantity: number }[] = [];
+
+	try {
+		const raw = localStorage.getItem('cart');
+		const parsed = raw ? JSON.parse(raw) : [];
+		cart = Array.isArray(parsed) ? parsed : [];
+	} catch {
+		cart = [];
+	}
+
+	// remove broken items
+	cart = cart.filter((i) => i && Number(i.productId) > 0 && Number(i.quantity) > 0);
+
+	const existing = cart.find((item) => Number(item.productId) === id);
+
+	if (existing) existing.quantity += qty;
+	else cart.push({ productId: id, quantity: qty });
 
 	localStorage.setItem('cart', JSON.stringify(cart));
 }
 
-export async function getCartItems(token: string, fetchFn: typeof fetch = fetch) {
-	const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+export function removeFromCart(productId: any) {
+	const id = Number(productId);
+	if (!id || Number.isNaN(id)) return;
 
-	const productDetails = await Promise.all(
-		cart.map(async (item: any) => {
-			const res = await fetchFn(`/api/v1/products/${item.productId}`, {
-				headers: { Authorization: `Bearer ${token}` }
-			});
-			if (!res.ok) throw new Error('Failed to fetch product');
-			const product = await res.json();
-			return {
-				...product,
-				productId: item.productId, // ✅ ensure it's included
-				quantity: item.quantity,
-				total: product.price * item.quantity
-			};
-		})
-	);
+	let cart: any[] = [];
+	try {
+		cart = JSON.parse(localStorage.getItem('cart') || '[]');
+		if (!Array.isArray(cart)) cart = [];
+	} catch {
+		cart = [];
+	}
 
-	return productDetails;
-}
-
-export function removeFromCart(productId: number) {
-	let cart = JSON.parse(localStorage.getItem('cart') || '[]');
-	cart = cart.filter((item: any) => item.productId !== productId);
+	cart = cart.filter((item) => Number(item.productId) !== id);
 	localStorage.setItem('cart', JSON.stringify(cart));
 }
 
@@ -96,38 +93,106 @@ export function clearCart() {
 	localStorage.removeItem('cart');
 }
 
-// 🧾 Order Placement
-export async function placeOrder(cart: any[], token: string, fetchFn: typeof fetch = fetch) {
-	// 🛠 Defensive: make sure productId is included
-	const validItems = cart
-		.filter((item) => item.productId && item.quantity)
-		.map(({ productId, quantity }) => ({ productId, quantity }));
+/**
+ * Loads product details for items stored in localStorage cart
+ * by calling internal endpoint which uses PRIVATE API URL.
+ */
+export async function getCartItems(token: string, fetchFn: typeof fetch = fetch) {
+	let cart: any[] = [];
 
-	const res = await fetchFn(`/api/v1/orders/users/me`, {
+	try {
+		cart = JSON.parse(localStorage.getItem('cart') || '[]');
+		if (!Array.isArray(cart)) cart = [];
+	} catch {
+		cart = [];
+	}
+
+	// clean cart before sending
+	const cleanCart = cart
+		.filter((i) => i && Number(i.productId) > 0 && Number(i.quantity) > 0)
+		.map((i) => ({
+			productId: Number(i.productId),
+			quantity: Number(i.quantity)
+		}));
+
+	localStorage.setItem('cart', JSON.stringify(cleanCart));
+
+	const res = await fetchFn(`/internal/cart/items`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${token}`
 		},
-		body: JSON.stringify({ products: validItems })
+		body: JSON.stringify(cleanCart)
 	});
 
 	if (!res.ok) {
-		const errorText = await res.text().catch(() => '');
-		throw new Error(`Failed to place order: ${errorText || res.statusText}`);
+		const text = await res.text().catch(() => '');
+		throw new Error(text || 'Failed to load cart');
 	}
 
 	return res.json();
 }
 
-// ✍️ Reviews
+// --------------------
+// ORDERS
+// --------------------
+export async function placeOrder(cart: any[], token: string, fetchFn: typeof fetch = fetch) {
+	const cleanItems = (cart || [])
+		.filter((i) => i && Number(i.productId) > 0 && Number(i.quantity) > 0)
+		.map((i) => ({
+			productId: Number(i.productId),
+			quantity: Number(i.quantity)
+		}));
+
+	const res = await fetchFn(`/internal/orders/users/me`, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify({ products: cleanItems })
+	});
+
+	if (!res.ok) {
+		const text = await res.text().catch(() => '');
+		throw new Error(text || 'Failed to place order');
+	}
+
+	return res.json();
+}
+
+// --------------------
+// REVIEWS
+// --------------------
+export async function getProductReviews(
+	productId: number,
+	token: string,
+	fetchFn: typeof fetch = fetch
+) {
+	const id = Number(productId);
+	if (!id || Number.isNaN(id)) throw new Error('Invalid product id for reviews');
+
+	const res = await fetchFn(`/internal/reviews/products/${id}`, {
+		headers: {
+			Authorization: `Bearer ${token}`
+		}
+	});
+
+	if (!res.ok) {
+		const text = await res.text().catch(() => '');
+		throw new Error(text || 'Failed to fetch reviews');
+	}
+
+	return res.json();
+}
 
 export async function addReview(
 	review: { productId: number; orderId: number; reviewText: string; rating: number },
 	token: string,
 	fetchFn: typeof fetch = fetch
 ) {
-	const res = await fetchFn(`/api/v1/reviews/users/me`, {
+	const res = await fetchFn(`/internal/reviews/users/me`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
@@ -135,21 +200,21 @@ export async function addReview(
 		},
 		body: JSON.stringify(review)
 	});
-	if (!res.ok) throw new Error('Failed to submit review');
+
+	if (!res.ok) {
+		const text = await res.text().catch(() => '');
+		throw new Error(text || 'Failed to submit review');
+	}
+
 	return res.json();
 }
 
-export async function getProductReviews(
-	productId: number,
-	token: string,
-	fetchFn: typeof fetch = fetch
-) {
-	const res = await fetchFn(`/api/v1/reviews/products/${productId}`, {
-		headers: {
-			Authorization: `Bearer ${token}`
-		}
+export async function getUserReviews(token: string, fetchFn: typeof fetch = fetch) {
+	const res = await fetchFn(`/internal/reviews/users/me`, {
+		headers: { Authorization: `Bearer ${token}` }
 	});
-	if (!res.ok) throw new Error('Failed to fetch product reviews');
+
+	if (!res.ok) throw new Error('Failed to fetch user reviews');
 	return res.json();
 }
 
@@ -158,22 +223,11 @@ export async function deleteReviewById(
 	token: string,
 	fetchFn: typeof fetch = fetch
 ) {
-	const res = await fetchFn(`/api/v1/reviews/users/me/${reviewId}`, {
+	const res = await fetchFn(`/internal/reviews/users/me/${reviewId}`, {
 		method: 'DELETE',
-		headers: {
-			Authorization: `Bearer ${token}`
-		}
+		headers: { Authorization: `Bearer ${token}` }
 	});
-	if (!res.ok) throw new Error('Failed to delete review');
-	return res.json();
-}
 
-export async function getUserReviews(token: string, fetchFn: typeof fetch = fetch) {
-	const res = await fetchFn(`/api/v1/reviews/users/me`, {
-		headers: {
-			Authorization: `Bearer ${token}`
-		}
-	});
-	if (!res.ok) throw new Error('Failed to fetch user reviews');
+	if (!res.ok) throw new Error('Failed to delete review');
 	return res.json();
 }

@@ -1,17 +1,15 @@
 # Use a lighter version of Node
-FROM node:18-alpine
+FROM node:20-alpine
 
-# Set working directory
+# Create and set working directory
+# Copy the entire ecommerce-app directory from the host to /app in the container
+COPY . /app
+
+# Set the working directory to /app (which now contains the full ecommerce-app structure)
 WORKDIR /app
-
-# Copy package.json and package-lock.json
-COPY ["ecommerce-app/package.json", "ecommerce-app/package-lock.json", "./"]
-
+RUN rm /app/.env
 # Install dependencies
-RUN npm install
-
-# Copy the rest of the application source code
-COPY ecommerce-app/ .
+RUN npm ci
 
 # Build the SvelteKit application for Node.js
 RUN npm run build

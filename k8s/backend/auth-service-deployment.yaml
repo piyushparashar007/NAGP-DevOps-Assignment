@@ -15,11 +15,20 @@ spec:
       labels:
         app: auth-service
     spec:
+      imagePullSecrets:
+        - name: regcred
       containers:
         - name: auth-service
-          image: ${{ secrets.DOCKER_USERNAME }}/auth-service:latest
+          image: piz3r0/auth-service:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            failureThreshold: 30
+            periodSeconds: 10
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "docker"

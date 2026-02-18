@@ -1,6 +1,13 @@
 <script lang="ts">
 	import { auth } from '$lib/stores';
+	import { goto } from '$app/navigation';
 	import '../app.css';
+
+	function logout() {
+		auth.set(null);
+		localStorage.removeItem('auth'); // 🔥 clears token too
+		goto('/login'); // redirect after logout
+	}
 </script>
 
 <div class="min-h-screen flex flex-col bg-black text-white font-sans">
@@ -10,24 +17,30 @@
 			<div class="flex justify-between items-center h-16">
 				<!-- Logo -->
 				<a href="/" class="flex items-center gap-2 text-2xl font-bold text-red-600">
-					 EcommerceApp
+					EcommerceApp
 				</a>
 
 				<!-- Nav Links -->
 				<nav class="hidden md:flex items-center space-x-6 text-gray-300">
 					<a href="/products" class="hover:text-white transition">Products</a>
-					<!-- <a href="/categories" class="hover:text-white transition">Categories</a> -->
 				</nav>
 
 				<!-- Right Side -->
 				<div class="flex items-center space-x-4">
-					<a href="/cart" class="relative text-white hover:text-red-600 text-xl transition">
-						🛒
-					</a>
+					{#if $auth}
+						<a href="/cart" class="relative text-white hover:text-red-600 text-xl transition">
+							🛒
+						</a>
+					{:else}
+						<a href="/login" class="relative text-white hover:text-red-600 text-xl transition">
+							🛒
+						</a>
+					{/if}
+
 					{#if $auth}
 						<button
 							class="text-sm text-gray-300 hover:text-red-500 transition"
-							on:click={() => auth.set(null)}
+							on:click={logout}
 						>
 							Logout
 						</button>
@@ -58,19 +71,25 @@
 				<div>
 					<h3 class="text-lg font-semibold text-white">Explore</h3>
 					<ul class="mt-4 space-y-2 text-sm">
-						<li><a href="/products" class="hover:text-red-500 transition">All Products</a></li>
+						<li>
+							<a href="/products" class="hover:text-red-500 transition">All Products</a>
+						</li>
 					</ul>
 				</div>
+
 				<div>
 					<h3 class="text-lg font-semibold text-white">Company</h3>
 					<ul class="mt-4 space-y-2 text-sm">
 						<li><a href="/about" class="hover:text-red-500 transition">About Us</a></li>
 					</ul>
 				</div>
+
 				<div>
 					<h3 class="text-lg font-semibold text-white">Legal</h3>
 					<ul class="mt-4 space-y-2 text-sm">
-						<li><a href="/privacy" class="hover:text-red-500 transition">Privacy Policy</a></li>
+						<li>
+							<a href="/privacy" class="hover:text-red-500 transition">Privacy Policy</a>
+						</li>
 					</ul>
 				</div>
 			</div>
